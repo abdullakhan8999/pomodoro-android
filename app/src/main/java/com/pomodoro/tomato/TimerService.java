@@ -22,15 +22,23 @@ import java.util.ArrayList;
 import java.util.Arrays;
 
 /**
- * Foreground service that keeps the timer alive with the screen off.
- * An audio thread streams sound continuously (silence between ticks and bells),
+ * Foreground service that owns the timer notification and keeps the timer alive with the screen off.
+ *
+ * The notification stays in the panel for as long as the app is open or in recent apps, running or not.
+ * If the user clears it, it is posted again. It goes away when the app is swiped out of recents.
+ *
+ * While a session runs, an audio thread streams sound continuously (silence between ticks and bells),
  * which both paces the timer and keeps the phone from pausing it.
  */
 public class TimerService extends Service implements Engine.Sink {
     static final String CH = "timer";
     static final String A_PAUSE = "com.pomodoro.tomato.PAUSE";
     static final String A_SKIP = "com.pomodoro.tomato.SKIP";
+    static final String A_START = "com.pomodoro.tomato.START";
+    static final String A_REPOST = "com.pomodoro.tomato.REPOST";
     private static final int NID = 1;
+
+    private static volatile TimerService inst;
 
     private static final class Voice {
         final float[] b;
@@ -41,14 +49,23 @@ public class TimerService extends Service implements Engine.Sink {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ArrayList<Voice> voices = new ArrayList<>();
     private Thread th;
-    private volatile boolean alive;
+    private volatile boolean alive;   // the audio thread keeps going while true
+    private volatile boolean created; // the service is up and owns the notification
+    private PowerManager pm;
     private PowerManager.WakeLock wl;
 
+    /** Starts the service (or delivers a fresh start to it) so the notification is showing. */
     static void ensure(Context c) {
         try {
             c.startForegroundService(new Intent(c, TimerService.class));
         } catch (Exception ignored) {
         }
+    }
+
+    /** Asks a running service to redraw its notification after the timer state changed. */
+    static void poke() {
+        TimerService s = inst;
+        if (s != null) s.h.post(s::refresh);
     }
 
     @Override
@@ -60,7 +77,11 @@ public class TimerService extends Service implements Engine.Sink {
         NotificationChannel ch = new NotificationChannel(CH, "Timer", NotificationManager.IMPORTANCE_LOW);
         ch.setSound(null, null);
         ch.setShowBadge(false);
+        ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         getSystemService(NotificationManager.class).createNotificationChannel(ch);
+        pm = getSystemService(PowerManager.class);
+        created = true;
+        inst = this;
     }
 
     @Override
@@ -69,16 +90,31 @@ public class TimerService extends Service implements Engine.Sink {
         String a = i == null ? null : i.getAction();
         if (A_PAUSE.equals(a)) e.pause();
         else if (A_SKIP.equals(a)) e.skip(null);
+        else if (A_START.equals(a)) e.start(null);
+        // A_REPOST (the user cleared the notification) needs nothing more: it is posted again below.
         Notification n = build(e);
         if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(NID, n);
-        startThread();
+        if (e.running) startThread();
         return START_NOT_STICKY;
+    }
+
+    /** The app was swiped out of recent apps: stop the timer and remove the notification. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        Engine.get(this).pause();
+        created = false;
+        alive = false;
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
     public void onDestroy() {
         alive = false;
+        created = false;
+        if (inst == this) inst = null;
         super.onDestroy();
     }
 
@@ -97,10 +133,10 @@ public class TimerService extends Service implements Engine.Sink {
 
     private void run() {
         Engine e = Engine.get(this);
-        PowerManager pm = getSystemService(PowerManager.class);
         wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pomodoro:timer");
         wl.acquire(6 * 3600 * 1000L);
-        int posted = -1;
+        int postedVersion = -1;
+        long postedSec = -1;
         AudioTrack t = null;
         try {
             short[] out = new short[Sounds.SR / 20]; // 50 ms per chunk
@@ -113,8 +149,14 @@ public class TimerService extends Service implements Engine.Sink {
                 e.poll(this);
                 mixInto(out, acc, Sounds.gain(e.volume));
                 if (t.write(out, 0, out.length) < 0) throw new IllegalStateException("audio write failed");
+                // Redraw the notification when the state changes, and every second while the screen is on.
+                long sec = (e.remaining() + 999) / 1000;
                 int v = e.version;
-                if (v != posted) { posted = v; h.post(this::refresh); }
+                if (v != postedVersion || (sec != postedSec && pm.isInteractive())) {
+                    postedVersion = v;
+                    postedSec = sec;
+                    h.post(this::refresh);
+                }
                 if (!e.running && voices.isEmpty()) {
                     if (++idle > 6) break;
                 } else idle = 0;
@@ -124,8 +166,13 @@ public class TimerService extends Service implements Engine.Sink {
             while (alive && e.running) {
                 voices.clear();
                 e.poll(this);
+                long sec = (e.remaining() + 999) / 1000;
                 int v = e.version;
-                if (v != posted) { posted = v; h.post(this::refresh); }
+                if (v != postedVersion || (sec != postedSec && pm.isInteractive())) {
+                    postedVersion = v;
+                    postedSec = sec;
+                    h.post(this::refresh);
+                }
                 SystemClock.sleep(200);
             }
         } finally {
@@ -153,49 +200,61 @@ public class TimerService extends Service implements Engine.Sink {
         }
     }
 
+    /** The session stopped (paused, finished, or reset). The service and its notification stay. */
     private void threadEnded() {
-        if (!alive) return;
+        if (!created) return;
         if (Engine.get(this).running) { startThread(); return; }
-        stopForeground(STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        refresh();
     }
 
     private void refresh() {
-        if (!alive) return;
-        Engine e = Engine.get(this);
-        if (e.running) getSystemService(NotificationManager.class).notify(NID, build(e));
+        if (!created) return;
+        getSystemService(NotificationManager.class).notify(NID, build(Engine.get(this)));
     }
 
     private Notification build(Engine e) {
-        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        long rem = e.remaining(), tot = Math.max(1, e.totalMs);
+        String time = TomatoView.fmt(rem);
+        String name = Engine.NAMES[e.mode];
+        String text;
+        if (e.running) text = e.sessionLabel();
+        else if (rem < tot) text = "Paused · " + e.sessionLabel();
+        else text = "Ready to start · " + e.sessionLabel();
+
+        Intent open = new Intent(this, MainActivity.class)
+                .setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
         Notification.Builder b = new Notification.Builder(this, CH)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle(Engine.NAMES[e.mode])
+                .setContentTitle(time + "  ·  " + name)
+                .setContentText(text)
+                .setProgress((int) (tot / 1000), (int) ((tot - rem) / 1000), false)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .setShowWhen(false)
                 .setContentIntent(pi)
+                .setDeleteIntent(service(A_REPOST, 3))
                 .setColor(MainActivity.COL[e.mode])
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
-        if (e.running) {
-            b.setUsesChronometer(true)
-                    .setChronometerCountDown(true)
-                    .setShowWhen(true)
-                    .setWhen(System.currentTimeMillis() + e.remaining())
-                    .setContentText(e.sessionLabel())
-                    .addAction(action("Pause", A_PAUSE, 1))
-                    .addAction(action("Skip", A_SKIP, 2));
-        } else {
-            b.setContentText("Paused");
-        }
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        if (e.running) b.addAction(action("Pause", A_PAUSE, 1));
+        else b.addAction(action(rem < tot ? "Resume" : "Start", A_START, 4));
+        b.addAction(action("Skip", A_SKIP, 2));
         return b.build();
     }
 
-    private Notification.Action action(String title, String act, int rc) {
+    private PendingIntent service(String act, int rc) {
         Intent i = new Intent(this, TimerService.class).setAction(act);
-        PendingIntent p = PendingIntent.getForegroundService(this, rc, i,
+        return PendingIntent.getForegroundService(this, rc, i,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), title, p).build();
+    }
+
+    private Notification.Action action(String title, String act, int rc) {
+        return new Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_stat), title,
+                service(act, rc)).build();
     }
 }

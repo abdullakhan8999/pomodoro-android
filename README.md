@@ -25,7 +25,7 @@ Every push to `main` builds the app on GitHub Actions and posts it on this repos
 To make an APK file instead: Build > Build App Bundle(s) / APK(s) > Build APK(s). Copy `app/build/outputs/apk/debug/app-debug.apk` to the phone, open it, and allow installs from that source when asked.
 
 ## On the phone
-- Allow notifications when asked; the running timer shows a countdown with Pause and Skip.
+- Allow notifications when asked. The notification shows the live countdown with a progress bar and Start/Pause and Skip buttons. It stays in the panel while the app is open or in recent apps (clearing it brings it back) and goes away when you swipe the app out of recents.
 - On Xiaomi, Oppo, Vivo, Realme or Samsung phones, tap "Allow running in the background" in Settings (or set the app's battery use to Unrestricted) so the phone doesn't stop the timer.
 
 ## How it works

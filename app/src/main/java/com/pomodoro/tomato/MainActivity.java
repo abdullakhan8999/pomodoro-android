@@ -2,6 +2,7 @@ package com.pomodoro.tomato;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -45,6 +46,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout root, panel, dots;
     private ScrollView sheet;
+    private Button notifBtn;
     private TomatoView tv;
     private Button go;
     private final Button[] tabs = new Button[3];
@@ -87,7 +89,22 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         for (Runnable r : syncs) r.run();
+        TimerService.ensure(this); // keeps the timer notification showing while the app is open or in recents
+        if (notifBtn != null) notifBtn.setVisibility(notificationsOn() ? View.GONE : View.VISIBLE);
         h.post(loop);
+    }
+
+    private boolean notificationsOn() {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        return nm == null || nm.areNotificationsEnabled();
+    }
+
+    private void openNotificationSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -218,13 +235,19 @@ public class MainActivity extends Activity {
         }
         panel.addView(tests, lp(-1, -2, 18));
 
+        notifBtn = chip("Turn on notifications");
+        notifBtn.setOnClickListener(v -> openNotificationSettings());
+        notifBtn.setVisibility(notificationsOn() ? View.GONE : View.VISIBLE);
+        panel.addView(notifBtn, lp(-1, px(48), 12));
+
         Button bat = chip("Allow running in the background");
         bat.setOnClickListener(v -> askBattery());
         panel.addView(bat, lp(-1, px(48), 12));
 
         TextView note = text("Sounds use your phone's alarm volume. The timer keeps running, ticking and ringing "
-                + "with the screen locked. If your phone still stops it, tap the button above and choose "
-                + "Allow or Unrestricted.", 14, mut, false);
+                + "with the screen locked. Its notification stays in the panel while the app is open or in your "
+                + "recent apps; swipe the app out of recents to stop it. If your phone still stops the timer, "
+                + "tap Allow running in the background and choose Allow or Unrestricted.", 14, mut, false);
         panel.addView(note, lp(-1, -2, 16));
         return frame;
     }

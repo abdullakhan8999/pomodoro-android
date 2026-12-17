@@ -112,8 +112,11 @@ public final class Engine {
         return true;
     }
 
+    /** Pass null from the service itself. */
     public synchronized void start(Context c) {
-        if (startCore()) TimerService.ensure(c);
+        if (!startCore()) return;
+        if (c != null) TimerService.ensure(c);
+        TimerService.poke();
     }
 
     public synchronized void pause() {
@@ -121,12 +124,14 @@ public final class Engine {
         remMs = Math.max(0, endAt - SystemClock.elapsedRealtime());
         running = false;
         version++;
+        TimerService.poke();
     }
 
     public synchronized void reset() {
         running = false;
         remMs = totalMs;
         version++;
+        TimerService.poke();
     }
 
     public synchronized void setMode(int m) {
@@ -134,6 +139,7 @@ public final class Engine {
         mode = m;
         totalMs = remMs = lenMs(m);
         version++;
+        TimerService.poke();
     }
 
     /** Moves to the next session. Keeps running if it was running. Pass null from the service. */
@@ -144,6 +150,7 @@ public final class Engine {
             startCore();
             if (c != null) TimerService.ensure(c);
         }
+        TimerService.poke();
     }
 
     public synchronized void applySettings() {
@@ -151,6 +158,7 @@ public final class Engine {
         if (done > every) done = every;
         version++;
         save();
+        TimerService.poke();
     }
 
     private void advance(boolean completed, Sink sink) {
