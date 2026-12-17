@@ -21,6 +21,7 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -43,6 +44,7 @@ public class MainActivity extends Activity {
     private int panelBg, ink, mut, line, field;
 
     private LinearLayout root, panel, dots;
+    private ScrollView sheet;
     private TomatoView tv;
     private Button go;
     private final Button[] tabs = new Button[3];
@@ -74,7 +76,7 @@ public class MainActivity extends Activity {
         field = night ? 0xFF2C1F1B : 0xFFFBF3F0;
         setContentView(buildUi());
         getWindow().setNavigationBarColor(panelBg);
-        if (!night) getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        bars(false);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
@@ -97,19 +99,27 @@ public class MainActivity extends Activity {
     // ---------- UI ----------
 
     private View buildUi() {
-        ScrollView sv = new ScrollView(this);
-        sv.setFillViewport(true);
+        FrameLayout frame = new FrameLayout(this);
+
+        // Timer screen
         root = vbox();
-        sv.addView(root, new ScrollView.LayoutParams(-1, -2));
-
-        LinearLayout stage = vbox();
         int pad = px(20);
-        stage.setPadding(pad, px(18), pad, px(28));
-        root.addView(stage, new LinearLayout.LayoutParams(-1, -2));
+        root.setPadding(pad, px(14), pad, px(28));
+        frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout stage = root;
 
-        stage.addView(text("Pomodoro timer", 30, Color.WHITE, true));
+        LinearLayout header = hbox();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titles = vbox();
+        titles.addView(text("Pomodoro timer", 28, Color.WHITE, true));
         today = text("", 15, 0xEEFFFFFF, true);
-        stage.addView(today);
+        titles.addView(today);
+        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+        IconButton menu = new IconButton(this, IconButton.MENU, Color.WHITE, 0x33FFFFFF);
+        menu.setContentDescription("Settings");
+        menu.setOnClickListener(v -> showSettings(true));
+        header.addView(menu, new LinearLayout.LayoutParams(px(48), px(48)));
+        stage.addView(header, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout tabRow = hbox();
         tabRow.setGravity(Gravity.CENTER);
@@ -125,7 +135,16 @@ public class MainActivity extends Activity {
         stage.addView(tabRow, lp(-1, -2, 16));
 
         tv = new TomatoView(this, night);
-        stage.addView(tv, lp(-1, -2, 10));
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        tv.setOnClickListener(v -> {
+            toggle();
+            tv.animate().scaleX(0.95f).scaleY(0.95f).setDuration(70)
+                    .withEndAction(() -> tv.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start();
+        });
+        LinearLayout.LayoutParams tvl = new LinearLayout.LayoutParams(-1, 0, 1f);
+        tvl.topMargin = px(10);
+        stage.addView(tv, tvl);
 
         LinearLayout ctl = hbox();
         ctl.setGravity(Gravity.CENTER);
@@ -133,10 +152,7 @@ public class MainActivity extends Activity {
         rs.setContentDescription("Reset");
         rs.setOnClickListener(v -> { e.reset(); refresh(); });
         go = btn("Start", 22);
-        go.setOnClickListener(v -> {
-            if (e.running) e.pause(); else e.start(this);
-            refresh();
-        });
+        go.setOnClickListener(v -> toggle());
         IconButton sk = new IconButton(this, IconButton.SKIP);
         sk.setContentDescription("Skip to next session");
         sk.setOnClickListener(v -> { e.skip(this); refresh(); });
@@ -157,17 +173,23 @@ public class MainActivity extends Activity {
         dr.addView(sess);
         stage.addView(dr, lp(-1, -2, 18));
 
-        // Settings panel
+        // Settings screen, hidden until the menu button is tapped
+        sheet = new ScrollView(this);
+        sheet.setBackgroundColor(panelBg);
+        sheet.setVisibility(View.GONE);
+        frame.addView(sheet, new FrameLayout.LayoutParams(-1, -1));
         panel = vbox();
-        panel.setPadding(pad, px(24), pad, px(36));
-        GradientDrawable pb = new GradientDrawable();
-        pb.setColor(panelBg);
-        float r = px(24);
-        pb.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        panel.setBackground(pb);
-        root.addView(panel, new LinearLayout.LayoutParams(-1, 0, 1f));
+        panel.setPadding(pad, px(12), pad, px(36));
+        sheet.addView(panel, new ScrollView.LayoutParams(-1, -2));
 
-        panel.addView(text("Settings", 26, ink, true));
+        LinearLayout bar = hbox();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.addView(text("Settings", 26, ink, true), new LinearLayout.LayoutParams(0, -2, 1));
+        IconButton close = new IconButton(this, IconButton.CLOSE, ink, field);
+        close.setContentDescription("Close settings");
+        close.setOnClickListener(v -> showSettings(false));
+        bar.addView(close, new LinearLayout.LayoutParams(px(48), px(48)));
+        panel.addView(bar);
         panel.addView(head("Session lengths"));
         item(stepper("Focus (minutes)", 1, 180, true, () -> e.focusMin, v -> e.focusMin = v));
         item(stepper("Short break (minutes)", 1, 60, false, () -> e.shortMin, v -> e.shortMin = v));
@@ -204,7 +226,7 @@ public class MainActivity extends Activity {
                 + "with the screen locked. If your phone still stops it, tap the button above and choose "
                 + "Allow or Unrestricted.", 14, mut, false);
         panel.addView(note, lp(-1, -2, 16));
-        return sv;
+        return frame;
     }
 
     private void refresh() {
@@ -214,7 +236,7 @@ public class MainActivity extends Activity {
             int col = COL[m];
             lastMode = m;
             root.setBackgroundColor(col);
-            getWindow().setStatusBarColor(col);
+            if (sheet.getVisibility() != View.VISIBLE) getWindow().setStatusBarColor(col);
             go.setBackground(ripple(Color.WHITE, 32, 0x33000000));
             go.setTextColor(col);
             for (int i = 0; i < 3; i++) {
@@ -226,7 +248,8 @@ public class MainActivity extends Activity {
         }
         int w = e.tickWindowSec();
         boolean hot = e.running && w > 0 && Math.ceil(rem / 1000.0) <= Math.min(w, 60);
-        tv.set(rem, tot, Engine.NAMES[m], hot);
+        String label = e.running ? Engine.NAMES[m] : (rem < tot ? "Tap to resume" : "Tap to start");
+        tv.set(rem, tot, label, hot);
         go.setText(e.running ? "Pause" : (rem < tot ? "Resume" : "Start"));
 
         int k = Math.min(e.done, e.every);
@@ -249,6 +272,45 @@ public class MainActivity extends Activity {
         sess.setText(e.sessionLabel());
         e.checkDay();
         today.setText("Today: " + e.todayN + (e.todayN == 1 ? " session" : " sessions") + " · " + e.todayM + " min focused");
+    }
+
+    private void toggle() {
+        if (e.running) e.pause(); else e.start(this);
+        refresh();
+    }
+
+    private void showSettings(boolean show) {
+        sheet.animate().cancel();
+        if (show) {
+            for (Runnable r : syncs) r.run();
+            sheet.setAlpha(0f);
+            sheet.setTranslationY(px(24));
+            sheet.setVisibility(View.VISIBLE);
+            sheet.scrollTo(0, 0);
+            sheet.animate().alpha(1f).translationY(0).setDuration(180).start();
+            getWindow().setStatusBarColor(panelBg);
+        } else {
+            sheet.animate().alpha(0f).translationY(px(24)).setDuration(150)
+                    .withEndAction(() -> sheet.setVisibility(View.GONE)).start();
+            getWindow().setStatusBarColor(COL[e.mode]);
+        }
+        bars(show);
+    }
+
+    /** Dark status-bar icons on the light settings screen, white icons on the coloured timer screen. */
+    private void bars(boolean settingsOpen) {
+        int f = 0;
+        if (!night) {
+            f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            if (settingsOpen) f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(f);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (sheet != null && sheet.getVisibility() == View.VISIBLE) showSettings(false);
+        else super.onBackPressed();
     }
 
     private void changed() {

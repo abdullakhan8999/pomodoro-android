@@ -8,6 +8,10 @@ A native Android Pomodoro timer: 25-minute focus sessions, 5-minute short breaks
 - A triple bell when a focus session ends and a rising tune when a break ends
 - Plays on the alarm stream, with its own volume slider and test buttons
 
+## Using it
+- Tap the tomato (or the Start button) to start or pause, in any mode.
+- Tap the menu button at the top right to open Settings.
+
 ## Install on your phone (no computer needed)
 Every push to `main` builds the app on GitHub Actions and posts it on this repository's Releases page.
 1. On your Android phone, open the repository's **Releases** page and tap **Pomodoro.apk**.

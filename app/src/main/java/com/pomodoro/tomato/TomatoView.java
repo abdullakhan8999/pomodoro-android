@@ -68,6 +68,10 @@ final class TomatoView extends View {
     @Override
     protected void onMeasure(int ws, int hs) {
         int w = MeasureSpec.getSize(ws);
+        if (MeasureSpec.getMode(hs) == MeasureSpec.EXACTLY) {
+            setMeasuredDimension(w, MeasureSpec.getSize(hs)); // fills the space the screen gives it
+            return;
+        }
         int cap = (int) (getResources().getDisplayMetrics().heightPixels * 0.48f);
         setMeasuredDimension(w, Math.min(w, cap));
     }

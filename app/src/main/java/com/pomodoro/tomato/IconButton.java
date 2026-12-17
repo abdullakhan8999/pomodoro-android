@@ -13,21 +13,26 @@ import android.view.View;
 
 /** Round translucent button with a drawn reset or skip icon. */
 final class IconButton extends View {
-    static final int RESET = 0, SKIP = 1;
-    private final int kind;
+    static final int RESET = 0, SKIP = 1, MENU = 2, CLOSE = 3;
+    private final int kind, fg;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF o = new RectF();
     private final Path path = new Path();
 
     IconButton(Context c, int kind) {
+        this(c, kind, Color.WHITE, 0x33FFFFFF);
+    }
+
+    IconButton(Context c, int kind, int fg, int bg) {
         super(c);
         this.kind = kind;
+        this.fg = fg;
         setClickable(true);
         setFocusable(true);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(0x33FFFFFF);
-        setBackground(new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), g, null));
+        g.setColor(bg);
+        setBackground(new RippleDrawable(ColorStateList.valueOf(0x40808080), g, null));
     }
 
     @Override
@@ -36,9 +41,21 @@ final class IconButton extends View {
         c.save();
         c.translate(getWidth() / 2f - 12 * s, getHeight() / 2f - 12 * s);
         c.scale(s, s);
-        p.setColor(Color.WHITE);
+        p.setColor(fg);
         path.reset();
-        if (kind == RESET) {
+        if (kind == MENU || kind == CLOSE) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(2.4f);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            if (kind == MENU) {
+                c.drawLine(5, 7, 19, 7, p);
+                c.drawLine(5, 12, 19, 12, p);
+                c.drawLine(5, 17, 19, 17, p);
+            } else {
+                c.drawLine(6, 6, 18, 18, p);
+                c.drawLine(18, 6, 6, 18, p);
+            }
+        } else if (kind == RESET) {
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(2.4f);
             p.setStrokeCap(Paint.Cap.ROUND);
