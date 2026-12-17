@@ -3,7 +3,7 @@
 A native Android Pomodoro timer: 25-minute focus sessions, 5-minute short breaks, and a 15-minute long break after every 4 sessions. It keeps running, ticking and ringing with the screen locked.
 
 ## Sounds
-- A clock tick during the last 3 minutes of focus (Off, 1, 2, 3 or 5 minutes) and the last minute of breaks
+- A clock tick every second for the whole session, like a wall clock (or only the last 5, 3 or 1 minutes, or off); breaks tick too unless you turn it off
 - A soft chime every 5 minutes (Off, 5 or 10)
 - A triple bell when a focus session ends and a rising tune when a break ends
 - Plays on the alarm stream, with its own volume slider and test buttons

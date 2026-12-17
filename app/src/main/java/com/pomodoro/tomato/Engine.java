@@ -11,6 +11,9 @@ public final class Engine {
     public static final int FOCUS = 0, SHORT = 1, LONG = 2;
     public static final String[] NAMES = {"Focus", "Short break", "Long break"};
 
+    /** tickMin value meaning "tick every second for the whole session". */
+    public static final int TICK_ALWAYS = 999;
+
     public static final int S_TICK_HI = 0, S_TICK_LO = 1, S_CHIME = 2, S_END_FOCUS = 3, S_END_BREAK = 4;
 
     public interface Sink { void play(int sound); }
@@ -46,7 +49,7 @@ public final class Engine {
         shortMin = sp.getInt("short", 5);
         longMin = sp.getInt("long", 15);
         every = sp.getInt("every", 4);
-        tickMin = sp.getInt("tick", 3);
+        tickMin = sp.getInt("tick2", TICK_ALWAYS);
         chimeMin = sp.getInt("chime", 5);
         volume = sp.getInt("vol", 80);
         auto = sp.getBoolean("auto", true);
@@ -61,7 +64,7 @@ public final class Engine {
     public synchronized void save() {
         sp.edit()
                 .putInt("focus", focusMin).putInt("short", shortMin).putInt("long", longMin)
-                .putInt("every", every).putInt("tick", tickMin).putInt("chime", chimeMin)
+                .putInt("every", every).putInt("tick2", tickMin).putInt("chime", chimeMin)
                 .putInt("vol", volume).putBoolean("auto", auto).putBoolean("tickBreak", tickBreak)
                 .putString("day", day).putInt("n", todayN).putInt("m", todayM)
                 .apply();
@@ -89,7 +92,8 @@ public final class Engine {
     /** Seconds at the end of the current session during which the clock ticks. */
     public int tickWindowSec() {
         if (mode == FOCUS) return tickMin * 60;
-        return tickBreak && tickMin > 0 ? 60 : 0;
+        if (!tickBreak || tickMin <= 0) return 0;
+        return tickMin >= TICK_ALWAYS ? tickMin * 60 : 60;
     }
 
     public String sessionLabel() {

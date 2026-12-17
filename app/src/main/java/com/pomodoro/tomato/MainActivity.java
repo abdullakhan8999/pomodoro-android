@@ -176,9 +176,9 @@ public class MainActivity extends Activity {
         item(toggle("Start next session automatically", () -> e.auto, v -> e.auto = v));
 
         panel.addView(head("Sounds"));
-        item(choice("Clock ticking for the last", new int[]{0, 1, 2, 3, 5},
-                new String[]{"Off", "1 min", "2 min", "3 min", "5 min"}, () -> e.tickMin, v -> e.tickMin = v));
-        item(toggle("Tick in the last minute of breaks", () -> e.tickBreak, v -> e.tickBreak = v));
+        item(choice("Clock ticking (every second)", new int[]{Engine.TICK_ALWAYS, 5, 3, 1, 0},
+                new String[]{"Always", "Last 5", "Last 3", "Last 1", "Off"}, () -> e.tickMin, v -> e.tickMin = v));
+        item(toggle("Tick during breaks too", () -> e.tickBreak, v -> e.tickBreak = v));
         item(choice("Chime every", new int[]{0, 5, 10},
                 new String[]{"Off", "5 min", "10 min"}, () -> e.chimeMin, v -> e.chimeMin = v));
         item(volume());
@@ -225,7 +225,7 @@ public class MainActivity extends Activity {
             }
         }
         int w = e.tickWindowSec();
-        boolean hot = e.running && w > 0 && Math.ceil(rem / 1000.0) <= w;
+        boolean hot = e.running && w > 0 && Math.ceil(rem / 1000.0) <= Math.min(w, 60);
         tv.set(rem, tot, Engine.NAMES[m], hot);
         go.setText(e.running ? "Pause" : (rem < tot ? "Resume" : "Start"));
 
