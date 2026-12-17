@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.pomodoro.tomato'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.pomodoro.tomato'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // A fixed key for this personal app, so new builds install over the old one.
+    signingConfigs {
+        release {
+            storeFile file('pomodoro.keystore')
+            storePassword 'pomodoro'
+            keyAlias 'pomodoro'
+            keyPassword 'pomodoro'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
