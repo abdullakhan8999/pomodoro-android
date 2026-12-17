@@ -213,6 +213,13 @@ public class MainActivity extends Activity {
         item(stepper("Long break (minutes)", 1, 90, true, () -> e.longMin, v -> e.longMin = v));
         item(stepper("Long break after (sessions)", 2, 8, false, () -> e.every, v -> e.every = v));
         item(toggle("Start next session automatically", () -> e.auto, v -> e.auto = v));
+        Button resetAll = chip("Reset sessions");
+        resetAll.setOnClickListener(v -> {
+            e.resetSessions();
+            refresh();
+            Toast.makeText(this, "Back to session 1 with full timers", Toast.LENGTH_SHORT).show();
+        });
+        panel.addView(resetAll, lp(-1, px(48), 14));
 
         panel.addView(head("Sounds"));
         item(choice("Clock ticking (every second)", new int[]{Engine.TICK_ALWAYS, 5, 3, 1, 0},
@@ -254,7 +261,8 @@ public class MainActivity extends Activity {
 
     private void refresh() {
         int m = e.mode;
-        long rem = e.remaining(), tot = e.totalMs;
+        long rem = e.remaining(m), tot = e.total(m);
+        boolean here = e.runMode == m;
         if (m != lastMode) {
             int col = COL[m];
             lastMode = m;
@@ -269,11 +277,11 @@ public class MainActivity extends Activity {
                 tabs[i].setSelected(on);
             }
         }
-        int w = e.tickWindowSec();
-        boolean hot = e.running && w > 0 && Math.ceil(rem / 1000.0) <= Math.min(w, 60);
-        String label = e.running ? Engine.NAMES[m] : (rem < tot ? "Tap to resume" : "Tap to start");
+        int w = e.tickWindowSec(m);
+        boolean hot = here && w > 0 && Math.ceil(rem / 1000.0) <= Math.min(w, 60);
+        String label = here ? Engine.NAMES[m] : (rem < tot ? "Tap to resume" : "Tap to start");
         tv.set(rem, tot, label, hot);
-        go.setText(e.running ? "Pause" : (rem < tot ? "Resume" : "Start"));
+        go.setText(here ? "Pause" : (rem < tot ? "Resume" : "Start"));
 
         int k = Math.min(e.done, e.every);
         String key = k + "/" + e.every;
@@ -292,13 +300,15 @@ public class MainActivity extends Activity {
                 dots.addView(d, dl);
             }
         }
-        sess.setText(e.sessionLabel());
+        int run = e.runMode;
+        if (run >= 0 && run != m) sess.setText(Engine.NAMES[run] + " running · " + TomatoView.fmt(e.remaining(run)));
+        else sess.setText(e.sessionLabel());
         e.checkDay();
         today.setText("Today: " + e.todayN + (e.todayN == 1 ? " session" : " sessions") + " · " + e.todayM + " min focused");
     }
 
     private void toggle() {
-        if (e.running) e.pause(); else e.start(this);
+        if (e.runMode == e.mode) e.pause(); else e.start(this);
         refresh();
     }
 

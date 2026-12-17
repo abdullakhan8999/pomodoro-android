@@ -11,6 +11,8 @@ A native Android Pomodoro timer: 25-minute focus sessions, 5-minute short breaks
 ## Using it
 - Tap the tomato (or the Start button) to start or pause, in any mode.
 - Tap the menu button at the top right to open Settings.
+- The tabs only change what's on screen. Each mode keeps its own time, so peeking at a break never stops or resets a running focus session. Starting a different mode pauses the running one and keeps its time.
+- Session progress and paused times are saved, so closing the app doesn't lose them. Settings > Reset sessions starts over from session 1.
 
 ## Install on your phone (no computer needed)
 Every push to `main` builds the app on GitHub Actions and posts it on this repository's Releases page.

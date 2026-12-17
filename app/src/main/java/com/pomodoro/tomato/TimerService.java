@@ -90,7 +90,7 @@ public class TimerService extends Service implements Engine.Sink {
         String a = i == null ? null : i.getAction();
         if (A_PAUSE.equals(a)) e.pause();
         else if (A_SKIP.equals(a)) e.skip(null);
-        else if (A_START.equals(a)) e.start(null);
+        else if (A_START.equals(a)) e.startShown();
         // A_REPOST (the user cleared the notification) needs nothing more: it is posted again below.
         Notification n = build(e);
         if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -213,9 +213,10 @@ public class TimerService extends Service implements Engine.Sink {
     }
 
     private Notification build(Engine e) {
-        long rem = e.remaining(), tot = Math.max(1, e.totalMs);
+        int m = e.notifMode();
+        long rem = e.remaining(m), tot = Math.max(1, e.total(m));
         String time = TomatoView.fmt(rem);
-        String name = Engine.NAMES[e.mode];
+        String name = Engine.NAMES[m];
         String text;
         if (e.running) text = e.sessionLabel();
         else if (rem < tot) text = "Paused · " + e.sessionLabel();
@@ -238,7 +239,7 @@ public class TimerService extends Service implements Engine.Sink {
                 .setShowWhen(false)
                 .setContentIntent(pi)
                 .setDeleteIntent(service(A_REPOST, 3))
-                .setColor(MainActivity.COL[e.mode])
+                .setColor(MainActivity.COL[m])
                 .setVisibility(Notification.VISIBILITY_PUBLIC);
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         if (e.running) b.addAction(action("Pause", A_PAUSE, 1));
