@@ -134,6 +134,13 @@ public final class Engine {
         return tickMin >= TICK_ALWAYS ? tickMin * 60 : 60;
     }
 
+    /** "Session 2/4", short enough for the small widget. */
+    public String sessionShort() {
+        int k = Math.min(done, every);
+        int cur = mode == FOCUS ? Math.min(done + 1, every) : k;
+        return "Session " + cur + "/" + every;
+    }
+
     public String sessionLabel() {
         int k = Math.min(done, every);
         int cur = mode == FOCUS ? Math.min(done + 1, every) : k;

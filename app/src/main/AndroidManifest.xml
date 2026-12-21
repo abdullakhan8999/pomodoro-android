@@ -24,6 +24,29 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".WidgetSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Widget look"
+            android:taskAffinity="com.pomodoro.tomato.widgetlook">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".Widgets$Timer"
+            android:exported="false"
+            android:label="Pomodoro timer">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_timer_info" />
+        </receiver>
+
         <service
             android:name=".TimerService"
             android:exported="false"

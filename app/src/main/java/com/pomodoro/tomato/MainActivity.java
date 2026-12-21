@@ -38,6 +38,8 @@ import java.util.function.IntSupplier;
 
 public class MainActivity extends Activity {
     static final int[] COL = {0xFFD4402C, 0xFF2E7A4E, 0xFF1D5A3C};
+    /** True once the app's screen has been opened in this process (the widget can start the timer without it). */
+    static volatile boolean opened;
 
     private Engine e;
     private float dp;
@@ -67,6 +69,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        opened = true;
         e = Engine.get(this);
         dp = getResources().getDisplayMetrics().density;
         night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
@@ -241,6 +244,9 @@ public class MainActivity extends Activity {
             tests.addView(t, tl);
         }
         panel.addView(tests, lp(-1, -2, 18));
+
+        panel.addView(head("Home screen widget"));
+        panel.addView(WidgetLook.card(this, night), lp(-1, -2, 6));
 
         notifBtn = chip("Turn on notifications");
         notifBtn.setOnClickListener(v -> openNotificationSettings());

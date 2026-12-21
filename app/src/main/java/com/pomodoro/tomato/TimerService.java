@@ -36,6 +36,7 @@ public class TimerService extends Service implements Engine.Sink {
     static final String A_SKIP = "com.pomodoro.tomato.SKIP";
     static final String A_START = "com.pomodoro.tomato.START";
     static final String A_REPOST = "com.pomodoro.tomato.REPOST";
+    static final String A_TOGGLE = "com.pomodoro.tomato.TOGGLE"; // the widget's Start/Pause button
     private static final int NID = 1;
 
     private static volatile TimerService inst;
@@ -91,6 +92,7 @@ public class TimerService extends Service implements Engine.Sink {
         if (A_PAUSE.equals(a)) e.pause();
         else if (A_SKIP.equals(a)) e.skip(null);
         else if (A_START.equals(a)) e.startShown();
+        else if (A_TOGGLE.equals(a)) { if (e.running) e.pause(); else e.startShown(); }
         // A_REPOST (the user cleared the notification) needs nothing more: it is posted again below.
         Notification n = build(e);
         if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
@@ -103,6 +105,7 @@ public class TimerService extends Service implements Engine.Sink {
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         Engine.get(this).pause();
+        Widgets.updateAll(this);
         created = false;
         alive = false;
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -205,11 +208,25 @@ public class TimerService extends Service implements Engine.Sink {
         if (!created) return;
         if (Engine.get(this).running) { startThread(); return; }
         refresh();
+        // Started from the widget with the app never opened: nothing to keep a notification for once paused.
+        if (!MainActivity.opened) {
+            created = false;
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        }
     }
+
+    private int widgetVersion = -1;
 
     private void refresh() {
         if (!created) return;
-        getSystemService(NotificationManager.class).notify(NID, build(Engine.get(this)));
+        Engine e = Engine.get(this);
+        getSystemService(NotificationManager.class).notify(NID, build(e));
+        // The widget counts down by itself; redraw it only when the timer's state changes.
+        if (e.version != widgetVersion) {
+            widgetVersion = e.version;
+            Widgets.updateAll(this);
+        }
     }
 
     private Notification build(Engine e) {

@@ -14,6 +14,10 @@ A native Android Pomodoro timer: 25-minute focus sessions, 5-minute short breaks
 - The tabs only change what's on screen. Each mode keeps its own time, so peeking at a break never stops or resets a running focus session. Starting a different mode pauses the running one and keeps its time.
 - Session progress and paused times are saved, so closing the app doesn't lose them. Settings > Reset sessions starts over from session 1.
 
+## Home screen widget
+A square 2x2 widget shows the mode, a live countdown and a Start/Pause button. Tap the widget to open the app.
+Its look works like Salah Streak's: pick a background colour (Timer follows the session, red for focus and green for breaks), how solid it is, and Auto, Light or Dark text, in Settings > Home screen widget or from the sliders icon on the widget.
+
 ## Install on your phone (no computer needed)
 Every push to `main` builds the app on GitHub Actions and posts it on this repository's Releases page.
 1. On your Android phone, open the repository's **Releases** page and tap **Pomodoro.apk**.
