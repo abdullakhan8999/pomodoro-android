@@ -14,9 +14,16 @@ A native Android Pomodoro timer: 25-minute focus sessions, 5-minute short breaks
 - The tabs only change what's on screen. Each mode keeps its own time, so peeking at a break never stops or resets a running focus session. Starting a different mode pauses the running one and keeps its time.
 - Session progress and paused times are saved, so closing the app doesn't lose them. Settings > Reset sessions starts over from session 1.
 
-## Home screen widget
-A square 2x2 widget shows the mode, a live countdown and a Start/Pause button. Tap the widget to open the app.
-Its look works like Salah Streak's: pick a background colour (Timer follows the session, red for focus and green for breaks), how solid it is, and Auto, Light or Dark text, in Settings > Home screen widget or from the sliders icon on the widget.
+## Home screen widgets
+Five widgets, all under Pomodoro in your launcher's widget list:
+- Square countdown (2x2): mode, live countdown, session and a Start/Pause button.
+- Tomato ring (2x2): the clock face; tap it to start or pause. The ring moves on every 30 seconds while the screen is on.
+- Mini tile (1x1): time left while running, a play button when stopped; tap to start or pause.
+- Control bar (4x1): time, progress bar, Pause and Skip.
+- Session board (4x2): countdown, session dots, today's total, and Reset, Start/Pause and Skip.
+
+Every widget's look can change: background colour (Timer follows the session, red for focus and green for breaks; or White, Tomato, Leaf, Sky, Plum, Charcoal, Black), how solid it is, and Auto, Light or Dark text.
+Settings > Home screen widgets sets the default look. The sliders icon on a widget, or touching and holding it and tapping Settings, gives that one widget its own look.
 
 ## Install on your phone (no computer needed)
 Every push to `main` builds the app on GitHub Actions and posts it on this repository's Releases page.

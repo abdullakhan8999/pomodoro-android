@@ -61,7 +61,9 @@ public class WidgetSettingsActivity extends Activity {
         h.setTypeface(Typeface.DEFAULT_BOLD);
         titles.addView(h);
         TextView sub = new TextView(this);
-        sub.setText("Applies to all your Pomodoro widgets");
+        sub.setText(id != AppWidgetManager.INVALID_APPWIDGET_ID
+                ? Widgets.typeName(this, id) + " widget"
+                : "Default for all your Pomodoro widgets");
         sub.setTextSize(13);
         sub.setTextColor(mut);
         titles.addView(sub);
@@ -86,7 +88,7 @@ public class WidgetSettingsActivity extends Activity {
 
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
         clp.topMargin = WidgetLook.dp(this, 16);
-        col.addView(WidgetLook.card(this, night), clp);
+        col.addView(WidgetLook.card(this, night, id != AppWidgetManager.INVALID_APPWIDGET_ID ? id : -1), clp);
 
         TextView open = new TextView(this);
         open.setText("Open Pomodoro");

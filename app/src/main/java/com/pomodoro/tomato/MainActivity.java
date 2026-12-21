@@ -245,8 +245,8 @@ public class MainActivity extends Activity {
         }
         panel.addView(tests, lp(-1, -2, 18));
 
-        panel.addView(head("Home screen widget"));
-        panel.addView(WidgetLook.card(this, night), lp(-1, -2, 6));
+        panel.addView(head("Home screen widgets"));
+        panel.addView(WidgetLook.card(this, night, -1), lp(-1, -2, 6));
 
         notifBtn = chip("Turn on notifications");
         notifBtn.setOnClickListener(v -> openNotificationSettings());

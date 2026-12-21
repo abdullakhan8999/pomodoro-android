@@ -201,6 +201,15 @@ public final class Engine {
         TimerService.poke();
     }
 
+    /** Resets one mode to its full length (the session board's Reset button). */
+    public synchronized void resetMode(int m) {
+        if (runMode == m) { runMode = -1; running = false; }
+        total[m] = rem[m] = lenMs(m);
+        version++;
+        save();
+        TimerService.poke();
+    }
+
     /** Starts over: session 1 of the cycle, every timer back to full, nothing running. */
     public synchronized void resetSessions() {
         runMode = -1;

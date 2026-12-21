@@ -28,6 +28,7 @@ final class WidgetLook {
         TextView mode, time, state;
 
         void apply(Activity a, String style, int opacity, String text) {
+            if (box == null) return;
             int m = Engine.get(a).notifMode();
             Widgets.Look l = Widgets.look(style, opacity, text, m);
             GradientDrawable g = new GradientDrawable();
@@ -45,27 +46,38 @@ final class WidgetLook {
         }
     }
 
-    /** Builds the controls into a container that rebuilds itself when a choice changes. */
-    static View card(Activity a, boolean night) {
+    /**
+     * Builds the controls into a container that rebuilds itself when a choice changes.
+     * wid is the widget being styled, or -1 for the default look every widget starts with.
+     */
+    static View card(Activity a, boolean night, int wid) {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
-        build(a, box, night);
+        build(a, box, night, wid);
         return box;
     }
 
-    private static void build(Activity a, LinearLayout box, boolean night) {
+    private static void save(Activity a, int wid, String style, int opacity, String text) {
+        Widgets.setLook(a, wid, style, opacity, text);
+        Widgets.updateAll(a);
+    }
+
+    private static void build(Activity a, LinearLayout box, boolean night, int wid) {
         box.removeAllViews();
         int ink = night ? 0xFFF5EBE7 : 0xFF2B1712;
         int mut = night ? 0xFFB7A199 : 0xFF7B5C54;
         int field = night ? 0xFF2C1F1B : 0xFFFBF3F0;
         int accent = MainActivity.COL[Engine.FOCUS];
         Engine e = Engine.get(a);
-        String style = Widgets.style(a), text = Widgets.text(a);
-        int opacity = Widgets.opacity(a);
+        final String style = Widgets.style(a, wid), text = Widgets.text(a, wid);
+        final int opacity = Widgets.opacity(a, wid);
 
-        TextView cap = text(a, "To add it, touch and hold an empty spot on your home screen, tap Widgets and find "
-                + "Pomodoro. The sliders icon on the widget opens these settings.", 14, mut, false);
-        box.addView(cap, lp(a, -1, -2, 0));
+        String about = wid >= 0
+                ? "These choices change this widget only."
+                : "The look every widget starts with. To give one widget its own colours, tap the sliders icon on it, "
+                + "or touch and hold it and tap Settings. To add a widget, touch and hold an empty spot on your home "
+                + "screen, tap Widgets and find Pomodoro.";
+        box.addView(text(a, about, 14, mut, false), lp(a, -1, -2, 0));
 
         // Preview on a pretend wallpaper
         FrameLayout wall = new FrameLayout(a);
@@ -121,8 +133,12 @@ final class WidgetLook {
 
         // Background colour swatches
         box.addView(text(a, "Background colour", 15, ink, true), lp(a, -1, -2, 16));
-        LinearLayout sw = new LinearLayout(a);
+        LinearLayout sw = null;
         for (int i = 0; i < Widgets.STYLE_IDS.length; i++) {
+            if (i % 4 == 0) {
+                sw = new LinearLayout(a);
+                box.addView(sw, lp(a, -1, -2, 4));
+            }
             String id = Widgets.STYLE_IDS[i];
             boolean on = id.equals(style);
             LinearLayout item = new LinearLayout(a);
@@ -157,13 +173,11 @@ final class WidgetLook {
             item.setFocusable(true);
             item.setBackground(ripple(Color.TRANSPARENT, 12, a));
             item.setOnClickListener(v -> {
-                Widgets.setStyle(a, id);
-                Widgets.updateAll(a);
-                build(a, box, night);
+                save(a, wid, id, Widgets.opacity(a, wid), Widgets.text(a, wid));
+                build(a, box, night, wid);
             });
             sw.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        box.addView(sw, lp(a, -1, -2, 4));
         box.addView(text(a, "Timer turns red for focus and green for breaks.", 12, mut, false), lp(a, -1, -2, 2));
 
         // Background strength
@@ -181,12 +195,11 @@ final class WidgetLook {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar b, int value, boolean fromUser) {
                 opVal.setText(value + "%");
-                pv.apply(a, Widgets.style(a), value, Widgets.text(a));
+                pv.apply(a, Widgets.style(a, wid), value, Widgets.text(a, wid));
             }
             @Override public void onStartTrackingTouch(SeekBar b) { }
             @Override public void onStopTrackingTouch(SeekBar b) {
-                Widgets.setOpacity(a, b.getProgress());
-                Widgets.updateAll(a);
+                save(a, wid, Widgets.style(a, wid), b.getProgress(), Widgets.text(a, wid));
             }
         });
         box.addView(bar, new LinearLayout.LayoutParams(-1, dp(a, 44)));
@@ -208,9 +221,8 @@ final class WidgetLook {
             t.setClickable(true);
             t.setFocusable(true);
             t.setOnClickListener(v -> {
-                Widgets.setText(a, id);
-                Widgets.updateAll(a);
-                build(a, box, night);
+                save(a, wid, Widgets.style(a, wid), Widgets.opacity(a, wid), id);
+                build(a, box, night, wid);
             });
             LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, dp(a, 44), 1);
             if (i > 0) l.leftMargin = dp(a, 6);
@@ -218,6 +230,47 @@ final class WidgetLook {
         }
         box.addView(seg, lp(a, -1, -2, 8));
         box.addView(text(a, "Auto picks white or dark text to suit the background.", 12, mut, false), lp(a, -1, -2, 6));
+
+        // Sharing a look between widgets
+        if (wid >= 0) {
+            if (Widgets.hasOwn(a, wid)) {
+                TextView back = chip(a, "Go back to the default look", ink, field);
+                back.setOnClickListener(v -> {
+                    Widgets.clearOwn(a, wid);
+                    Widgets.updateAll(a);
+                    build(a, box, night, wid);
+                });
+                box.addView(back, lp(a, -1, dp(a, 46), 18));
+            }
+            TextView all = chip(a, "Use this look on all widgets", ink, field);
+            all.setOnClickListener(v -> {
+                Widgets.setLook(a, -1, style, Widgets.opacity(a, wid), text);
+                Widgets.clearAllOwn(a);
+                Widgets.updateAll(a);
+                android.widget.Toast.makeText(a, "All your Pomodoro widgets now use this look", android.widget.Toast.LENGTH_SHORT).show();
+                build(a, box, night, wid);
+            });
+            box.addView(all, lp(a, -1, dp(a, 46), 10));
+        } else {
+            TextView all = chip(a, "Use this look on all widgets", ink, field);
+            all.setOnClickListener(v -> {
+                Widgets.clearAllOwn(a);
+                Widgets.updateAll(a);
+                android.widget.Toast.makeText(a, "All your Pomodoro widgets now use this look", android.widget.Toast.LENGTH_SHORT).show();
+            });
+            box.addView(all, lp(a, -1, dp(a, 46), 18));
+            box.addView(text(a, "Widgets you styled on their own keep their colours until you tap this.", 12, mut, false),
+                    lp(a, -1, -2, 6));
+        }
+    }
+
+    private static TextView chip(Activity a, String label, int ink, int field) {
+        TextView t = text(a, label, 15, ink, true);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(ripple(field, 23, a));
+        t.setClickable(true);
+        t.setFocusable(true);
+        return t;
     }
 
     // ---------- small helpers ----------

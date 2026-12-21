@@ -38,13 +38,57 @@
         <receiver
             android:name=".Widgets$Timer"
             android:exported="false"
-            android:label="Pomodoro timer">
+            android:label="Square countdown">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_timer_info" />
+        </receiver>
+        <receiver
+            android:name=".Widgets$Ring"
+            android:exported="false"
+            android:label="Tomato ring">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ring_info" />
+        </receiver>
+        <receiver
+            android:name=".Widgets$Mini"
+            android:exported="false"
+            android:label="Mini tile">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_mini_info" />
+        </receiver>
+        <receiver
+            android:name=".Widgets$Bar"
+            android:exported="false"
+            android:label="Control bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bar_info" />
+        </receiver>
+        <receiver
+            android:name=".Widgets$Board"
+            android:exported="false"
+            android:label="Session board">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_board_info" />
         </receiver>
 
         <service

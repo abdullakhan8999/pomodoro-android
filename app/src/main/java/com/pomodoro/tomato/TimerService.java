@@ -36,7 +36,8 @@ public class TimerService extends Service implements Engine.Sink {
     static final String A_SKIP = "com.pomodoro.tomato.SKIP";
     static final String A_START = "com.pomodoro.tomato.START";
     static final String A_REPOST = "com.pomodoro.tomato.REPOST";
-    static final String A_TOGGLE = "com.pomodoro.tomato.TOGGLE"; // the widget's Start/Pause button
+    static final String A_TOGGLE = "com.pomodoro.tomato.TOGGLE"; // the widgets' Start/Pause button
+    static final String A_RESET = "com.pomodoro.tomato.RESET";   // the session board's Reset button
     private static final int NID = 1;
 
     private static volatile TimerService inst;
@@ -93,11 +94,22 @@ public class TimerService extends Service implements Engine.Sink {
         else if (A_SKIP.equals(a)) e.skip(null);
         else if (A_START.equals(a)) e.startShown();
         else if (A_TOGGLE.equals(a)) { if (e.running) e.pause(); else e.startShown(); }
+        else if (A_RESET.equals(a)) e.resetMode(e.notifMode());
         // A_REPOST (the user cleared the notification) needs nothing more: it is posted again below.
         Notification n = build(e);
         if (Build.VERSION.SDK_INT >= 29) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(NID, n);
-        if (e.running) startThread();
+        if (e.running) {
+            startThread();
+        } else {
+            Widgets.updateAll(this);
+            // Tapped on a widget with the app never opened, and nothing is running: no notification to keep.
+            if (!MainActivity.opened && (th == null || !th.isAlive())) {
+                created = false;
+                stopForeground(STOP_FOREGROUND_REMOVE);
+                stopSelf();
+            }
+        }
         return START_NOT_STICKY;
     }
 
@@ -217,14 +229,18 @@ public class TimerService extends Service implements Engine.Sink {
     }
 
     private int widgetVersion = -1;
+    private long widgetAt = 0;
 
     private void refresh() {
         if (!created) return;
         Engine e = Engine.get(this);
         getSystemService(NotificationManager.class).notify(NID, build(e));
-        // The widget counts down by itself; redraw it only when the timer's state changes.
-        if (e.version != widgetVersion) {
+        // Widget countdowns tick by themselves; redraw when the timer's state changes,
+        // and every 30 seconds while running so the ring and progress bar move on.
+        long now = SystemClock.elapsedRealtime();
+        if (e.version != widgetVersion || (e.running && now - widgetAt >= 30000)) {
             widgetVersion = e.version;
+            widgetAt = now;
             Widgets.updateAll(this);
         }
     }

@@ -2,4 +2,8 @@
 <resources>
     <string name="app_name">Pomodoro</string>
     <string name="widget_timer_desc">Time left, with start and pause</string>
+    <string name="widget_ring_desc">The tomato clock face; tap to start or pause</string>
+    <string name="widget_mini_desc">Time left in one small tile; tap to start or pause</string>
+    <string name="widget_bar_desc">Time, progress, Pause and Skip in a slim bar</string>
+    <string name="widget_board_desc">Countdown, sessions, today\'s total and controls</string>
 </resources>
